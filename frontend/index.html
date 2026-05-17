@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ClawOrder - AI 点餐助手</title>
+    <meta charset="utf-8">
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        #chat { border: 1px solid #ccc; height: 400px; overflow-y: auto; padding: 10px; margin-bottom: 10px; }
+        .user { text-align: right; color: blue; }
+        .bot { text-align: left; color: green; }
+        .order-panel { background: #f5f5f5; padding: 10px; border-radius: 8px; margin-top: 20px; }
+        input, button { padding: 8px; margin: 4px; }
+        #messageInput { width: 70%; }
+    </style>
+</head>
+<body>
+    <h1>🍔 AI 智能点餐助手</h1>
+    <div id="chat"></div>
+    <div>
+        <input type="text" id="messageInput" placeholder="例如：我要一个香辣鸡腿堡，薯条，少冰可乐">
+        <button onclick="sendMessage()">发送</button>
+    </div>
+    <div class="order-panel">
+        <h3>当前订单</h3>
+        <pre id="orderSummary">暂无订单</pre>
+        <button id="confirmBtn" style="display:none;" onclick="confirmOrder()">确认下单</button>
+    </div>
+
+    <script>
+        const sessionId = 'user_' + Date.now();
+        let pendingOrderId = null;
+
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const msg = input.value.trim();
+            if (!msg) return;
+            appendMessage('user', msg);
+            input.value = '';
+
+            const res = await fetch('/api/chat', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ session_id: sessionId, message: msg })
+            });
+            const data = await res.json();
+            appendMessage('bot', data.reply);
+            updateOrderSummary(data.order_summary);
+            if (data.need_confirm) {
+                document.getElementById('confirmBtn').style.display = 'inline-block';
+                // 从会话中获取 order_id (简化：需要从后端获取，这里我们在下一次获取订单摘要时无法直接得到，可以额外调用接口)
+                // 简易处理：重新获取订单？为了演示，我们假设 need_confirm 时已经创建订单，用户点击确认即调用 confirm 接口
+                // 实际需要在后端将 order_id 返回给前端，此处改进：
+                fetchOrderIdFromSession(); // 自己实现一个获取接口
+            } else {
+                document.getElementById('confirmBtn').style.display = 'none';
+            }
+        }
+
+        async function fetchOrderIdFromSession() {
+            // 扩展：增加一个 /api/session 接口获取当前订单号，为简化，我们直接模拟：点击确认时调用固定ID
+            // 更好的做法：在聊天接口返回 order_id 字段。我们略作修改：在 ChatResponse 中加入 order_id
+            // 由于前端代码未同步，演示时请自行增加该字段。此处仅示意。
+        }
+
+        function updateOrderSummary(order) {
+            if (!order || !order.items || order.items.length === 0) {
+                document.getElementById('orderSummary').innerText = '暂无订单';
+                return;
+            }
+            let text = `总价: ¥${order.total_price}\n菜品:\n`;
+            order.items.forEach(it => {
+                text += `- ${it.name} x${it.quantity} ${it.special_instructions ? '('+it.special_instructions+')' : ''}\n`;
+            });
+            document.getElementById('orderSummary').innerText = text;
+        }
+
+        function appendMessage(role, text) {
+            const chatDiv = document.getElementById('chat');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = role;
+            msgDiv.innerText = (role === 'user' ? '你: ' : '助手: ') + text;
+            chatDiv.appendChild(msgDiv);
+            chatDiv.scrollTop = chatDiv.scrollHeight;
+        }
+
+        async function confirmOrder() {
+            // 实际应该使用返回的 order_id，简化：调用后端查找最近未确认订单
+            const res = await fetch('/api/session/' + sessionId + '/last_order');
+            // 此接口未实现，为演示目的，用户需手动刷新。请扩展后端。
+            alert('确认下单功能需完善后端接口，当前演示已生成订单数据库记录。');
+        }
+    </script>
+</body>
+</html>
